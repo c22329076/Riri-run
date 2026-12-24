@@ -133,7 +133,6 @@ function course(t,home){
     }
   }
   if(!home){
-    if(selected)strip(z,0,selected==='L'?-.91:.09,selected==='L'?-.09:.91,'#ffe04548');
     for(let i=0;i<24;i++)for(let j=0;j<2;j++)
       strip(-.017+j*.039,.022+j*.039,i/12-1,(i+1)/12-1,(i+j)%2?'#fff5ca':'#264263');
   }
@@ -188,18 +187,27 @@ function gate(side,depth,shake){
   Object.assign(btn.style,{left:x-b/2+shake+'px',top:top+'px',width:b+'px',height:a+'px',
     fontSize:(q().type==='ox'?a*.76:Math.min(b*.207,a*.385))+'px'});
 }
-function coinPair(){
-  const coin=coins[coinIndex];
-  if(!coin)return;
-  for(const [i,d] of [-1,1].entries()){
-    const p=project(z-coin.z,d*.5),r=w*.077*p.k;
-    const y=p.y-r*1.25+Math.sin(sceneTime*6)*r*.09;
-    oval(p.x,p.y,r*.88,r*.16,'#16344f55');
-    oval(p.x,y+2,r+2,r+2,navy);oval(p.x,y,r,r,'#ffaf0b');
-    oval(p.x,y-r*.08,r*.91,r*.91,'#fff6ab');oval(p.x,y,r*.77,r*.77,'#ffdc37');
-    ctx.fillStyle='#723709';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.font='900 '+r*1.18+'px system-ui';ctx.fillText(coin.letters[i],p.x,y);
+function drawStream(){
+  const count=Math.min(12,round.slots-round.found);
+  for(let offset=count-1;offset>=0;offset--){
+    const item=streamCoin(stream.head+offset);
+    if(item.depth<=3.3)drawCoin(item);
   }
+}
+function drawCoin(item){
+  const p=project(item.depth,item.x*.5),r=w*.054*p.k;
+  const y=p.y-r*1.35+Math.sin(sceneTime*6)*r*.09;
+  oval(p.x,p.y,r*.88,r*.16,'#16344f55');
+  ctx.save();
+  ctx.translate(p.x,y);
+  ctx.scale(.85+.15*Math.cos(sceneTime*6),1);
+  oval(0,2,r+2,r+2,navy);
+  oval(0,0,r,r,'#f09609');
+  oval(0,-r*.09,r*.93,r*.93,'#fff6ab');
+  oval(0,-r*.06,r*.76,r*.76,'#f4a807');
+  oval(0,0,r*.67,r*.67,'#ffdc37');
+  oval(-r*.33,-r*.36,r*.25,r*.1,'#fff9c2',-.74);
+  ctx.restore();
 }
 function rush(){
   const a=(.35-z)/.35;
@@ -214,7 +222,7 @@ function rush(){
   }
 }
 function draw(){
-  const home=phase==='home',t=sceneTime;
+  const home=phase==='home'||phase==='settings',t=sceneTime;
   const shake=!home&&!reduced&&z<=.35?Math.sin(t*87)*w*.005:0;
   ctx.save();ctx.translate(shake,0);
   course(t,home);
@@ -225,8 +233,10 @@ function draw(){
   }else{
     const movingThrough=phase==='passing' || (phase==='paused' && resumePhase==='passing');
     const depth=movingThrough&&outcome.ok ? -Math.min(.32,passed*1.25) : z;
-    if(z<=.35)rush();
-    if(depth>=0)for(const d of [-1,1])gate(d,depth,shake);
+    if(!stream && z<=.35)rush();
+    if(!stream && depth>=0)for(const d of [-1,1])gate(d,depth,shake);
+    // Positive-depth coins are ahead of the runner until collected.
+    if(stream)drawStream();
     const p=project(0,lane*.5);
     runner(p.x,p.y,Math.min(w/316,h/630),t,false);
     if(depth<0)for(const d of [-1,1])gate(d,depth,shake);
@@ -239,7 +249,6 @@ function draw(){
           cx+w*.07*Math.cos(angle),cy+w*.07*Math.sin(angle));
       }
     }
-    coinPair();
   }
   ctx.restore();
 }

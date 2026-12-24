@@ -16,15 +16,13 @@ function checkBank(cards, sources) {
     const src = sources?.[card.source];
     if (typeof src?.name !== 'string' || !src.name.trim() || !/^https:\/\/\S+$/.test(src.url)) fail('來源名稱或網址錯誤');
     const slots = card.missingSlots === undefined ? [] : card.missingSlots;
-    if (!Array.isArray(slots) || slots.length > 2) fail('missingSlots 須為 0～2 格陣列');
+    if (!Array.isArray(slots)) fail('missingSlots 須為陣列');
     let previous = -1;
     for (const slot of slots) {
-      const {at,choices} = slot || {};
+      const {at} = slot || {};
       const target = [...card.question][at];
       if (!Number.isInteger(at) || at <= previous || !target || !target.trim()) fail('missingSlots.at 須依序指向題目中的字');
-      if (!Array.isArray(choices) || choices.length !== 2 || choices[0] === choices[1] ||
-          !choices.includes(target) || choices.some(s=>typeof s!=='string' || !s.trim() || [...s].length!==1))
-        fail('missingSlots.choices 須為兩個不同單字，含原字');
+      // Legacy choices are accepted but never used to spawn coins.
       previous = at;
     }
   });

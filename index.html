@@ -22,19 +22,20 @@
     <div id="topics"></div>
     <div class="switches">
       <label><input type="checkbox" id="spell" checked>缺字金幣</label>
-      <label><input type="checkbox" id="timed">限時 10 秒</label>
-      <label><input type="checkbox" id="sound">警示音</label>
+      <label><input type="checkbox" id="timed" checked>限時 10 秒</label>
+      <label><input type="checkbox" id="sound" checked>遊戲聲音</label>
     </div>
   </div>
 </section>
+<button id="homeGear" class="gear" aria-label="音量設定" aria-haspopup="dialog">⚙︎</button>
 <section id="play" hidden>
-  <div class="status"><b id="life"></b><b id="progress"></b><b id="score"></b><button id="pause" aria-label="暫停">Ⅱ</button></div>
+  <div class="status"><b id="life"></b><b id="progress"></b><b id="score"></b><button id="pause" class="gear" aria-label="暫停與設定">⚙︎</button></div>
   <div id="quiz">
     <div class="line"><strong id="tag"></strong><b id="collected"></b></div>
     <div id="question"></div>
     <div id="track"><i></i></div>
   </div>
-  <div id="gates">
+  <div id="gates" hidden>
     <button id="left"></button><button id="right"></button>
   </div>
   <div id="hint" aria-live="polite"></div>
@@ -44,6 +45,8 @@
 <script src="data/questions.js"></script>
 <script src="validate.js"></script>
 <script src="scene.js"></script>
+<script src="audio.js"></script>
+<script src="score.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

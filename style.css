@@ -39,13 +39,13 @@ input{margin:0;width:4.6cqw;height:4.6cqw;accent-color:var(--teal)}
 .status b{background:#fff;border:2px solid var(--ink);border-radius:22px;padding:1% 3%;box-shadow:0 2px var(--ink)}
 #life{color:#e51d48;letter-spacing:.08em}
 #score{background:var(--sun)}
-#pause{min-width:44px;line-height:1;font-size:18px}
+.gear{min-width:44px;line-height:1;font-size:18px}
 #quiz{position:relative;padding:2% 4%;max-height:29%;overflow:auto;border-radius:16px}
 .line{font-size:max(13px,3.55cqw);color:var(--teal)}
 #collected{color:#a14008}
 #question{font-size:clamp(17px,5.4cqw,32px);font-weight:850;line-height:1.36;margin:1% 0 2%;overflow-wrap:anywhere}
-mark{display:inline-block;line-height:1.1;min-width:1.05em;text-align:center;background:var(--sun);border-radius:4px;color:var(--ink)}
-mark.found{background:#bcf5cf}
+mark{display:inline-block;width:1em;text-align:center;line-height:1.2;background:transparent;color:#92520c}
+mark.found{color:var(--ink)}
 #track{height:6px;border-radius:6px;overflow:hidden;background:#dce5ee}
 #track i{display:block;width:100%;height:100%;background:#009c8c;transform-origin:left}
 #play.danger i{background:var(--pink)}
@@ -80,3 +80,23 @@ details p{padding-top:8px}
 #modal p,#modal strong,#modal summary,#modal button{font-size:calc(max(16px,4.4cqw) * var(--reading-scale,1))}
 #modal small{font-size:calc(max(13px,3.55cqw) * var(--reading-scale,1))}
 @media(prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important}#world.zoom{transform:none}}
+.gear{font-family:"Segoe UI Symbol",sans-serif;font-size:23px;padding:7px;min-height:44px}
+#homeGear{position:absolute;right:4%;top:3cqw}
+h1{margin-top:max(1.5%,calc(66px - 12cqw))}
+mark:not(.found){transform:scale(1.28);-webkit-text-stroke:.35px currentColor}
+#play.frozen *{animation-play-state:paused!important}
+mark.reveal{animation:reveal .32s ease-out}
+@keyframes reveal{0%{transform:translateY(-.35em) scale(1.4);background:#ffcf26}}
+#play.collecting #track i{background:#f4a807}
+#hint.retry{background:#a91a39}
+#hint.success{background:#007668}
+#modal .volume{display:grid;grid-template-columns:4.6em 1fr 3em;gap:8px;font-size:16px;min-height:48px}
+.volume input{width:100%;min-width:0;height:30px}
+.volume output{text-align:right;font-variant-numeric:tabular-nums}
+#modal .mute{gap:10px;font-size:16px}
+.mute input{width:21px;height:21px}
+#modal .total{font-size:clamp(24px,8cqw,42px);font-weight:950;color:var(--ink)}
+#modal .breakdown{margin:4% 0;padding:3% 5%;background:#edf6fa;border-radius:12px}
+.breakdown div{display:flex;justify-content:space-between;gap:8px;font-size:max(14px,4cqw);padding:3px 0}
+.breakdown b{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(prefers-reduced-motion:reduce){mark.reveal{animation:none!important}}
