@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>壢壢向前衝！地政二選一</title>
+<style>
+:root{--ink:#103650;--deep:#092a46;--aqua:#007672;--sun:#ffd452;color:var(--ink);font-family:system-ui,"Microsoft JhengHei",sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;min-height:100dvh;background:#10283b;display:grid;place-items:center}
+main{width:min(100%,520px);height:100vh;height:100dvh;min-height:510px;position:relative;isolation:isolate;overflow:hidden;background:#a3e2f9;container-type:inline-size}
+section,canvas{position:absolute;inset:0;width:100%;height:100%}
+section{padding:12px 4%;padding-top:max(env(safe-area-inset-top),12px);padding-bottom:max(env(safe-area-inset-bottom),12px)}
+button,label{font:inherit;font-weight:800;cursor:pointer;touch-action:manipulation}
+button{min-height:46px;background:var(--ink);color:white;border:0;border-radius:14px;padding:10px 12px}
+button:focus-visible{outline:4px solid #fa8c17;outline-offset:2px}
+button:active{transform:translateY(2px)}
+#home{display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;overflow:auto}
+header{padding-top:3vh}
+small,#tag,#modal strong{font-weight:800;color:var(--aqua);letter-spacing:1px}
+h1{font-size:clamp(32px,11cqw,58px);font-style:italic;margin:4px 0;line-height:1.24;letter-spacing:-.045em;text-shadow:0 3px white}
+h1 span{color:#e45625}
+header strong{display:inline-block;background:var(--sun);padding:4px 22px;border-radius:25px;transform:rotate(-3deg)}
+.panel,#quiz{background:#fffeF8;border-radius:23px;box-shadow:0 6px 0 #15304724,0 10px 28px #18314c22;padding:18px;width:100%}
+.panel p{margin:0 0 14px;font-weight:700;line-height:1.55}
+#topics{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#topics button{font-size:clamp(14px,4.1cqw,19px);padding:11px 3px}
+#topics button:first-child,.primary{background:var(--sun);color:var(--deep)}
+#topics button:nth-child(2){background:#007671}
+#topics button:nth-child(3){background:#265ab2}
+label{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;margin:14px auto 0}
+input{width:21px;height:21px;accent-color:var(--aqua)}
+#play{touch-action:pan-y;user-select:none}
+.status{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;color:var(--deep)}
+.status b{background:white;border-radius:22px;padding:6px 13px;font-size:16px}
+#life{color:#cd3a53;letter-spacing:2px}
+#pause{min-height:44px;min-width:44px;line-height:1}
+#quiz{position:relative;padding:14px 17px;overflow:auto;max-height:30%}
+#tag{font-size:14px}
+#question{font-size:clamp(18px,5.4cqw,27px);font-weight:850;line-height:1.42;margin:3px 0 5px}
+#track{height:6px;border-radius:5px;background:#e2ecea;overflow:hidden}
+i{display:block;width:100%;height:100%;background:#008984;transform-origin:left}
+#gates{position:absolute;top:43%;width:96%;left:2%;display:flex;gap:3%;align-items:stretch;transform-origin:50% 0}
+#gates button{width:48.5%;background:#105db2;border:4px solid white;border-radius:14px 14px 5px 5px;min-height:72px;box-shadow:0 5px 0 #12395b;line-height:1.2;position:relative;font-size:clamp(16px,4.85cqw,24px);padding:6px}
+#gates.ox button{font-size:clamp(34px,10cqw,56px);line-height:1}
+#gates #right{background:#8a3a86}
+#gates button:after,#gates button:before{content:"";position:absolute;top:100%;width:7px;height:10vh;background:repeating-linear-gradient(-45deg,#fff 0 9px,#ffd34f 9px 18px);border:2px solid #12395b;z-index:-1}
+#gates button:after{right:0}#gates button:before{left:0}
+#gates button.chosen{border-color:var(--sun);box-shadow:0 5px 0 #12395b,0 0 0 4px #12395b}
+#hint{position:absolute;bottom:max(env(safe-area-inset-bottom),2%);left:50%;transform:translateX(-50%);background:var(--deep);color:white;font-weight:700;font-size:clamp(14px,4cqw,18px);white-space:nowrap;padding:9px 17px;border-radius:24px}
+#shade{background:#06263bb5;display:grid;place-items:center;z-index:4}
+#modal{max-height:100%;overflow:auto;padding:24px}
+#modal h2{margin:5px 0 11px;line-height:1.32;font-size:26px}
+#modal p{font-size:17px;font-weight:550}
+#modal strong{display:block;margin-bottom:8px}
+#modal small{display:block;font-size:13px;color:#466276;letter-spacing:0;line-height:1.45;margin-bottom:8px}
+#modal button{width:100%;margin-top:10px}
+details{padding:10px 0;border-block-start:1px solid #b7d2dc}
+summary{font-weight:800;cursor:pointer}
+details p{padding-top:10px}
+@media(max-height:680px){header{padding:0}.panel{padding:12px}#quiz{padding:7px 12px}#question{font-size:17px;line-height:1.28}#gates button{min-height:54px}.status{margin-bottom:4px}#topics button{min-height:42px;padding:7px 3px}#modal{padding:16px}label{margin-top:7px}.panel p{margin-bottom:8px}}
+
+</style>
+</head>
+<body>
+<main>
+<canvas id="world" aria-hidden="true"></canvas>
+<section id="home">
+  <header><small>中壢地政　／　試玩版</small>
+    <h1>壢壢向前衝<span>！</span></h1>
+    <strong>地 政 二 選 一</strong>
+  </header>
+  <div class="panel">
+    <p>選一條路線，帶著 3 顆心挑戰 5 題</p>
+    <div id="topics"></div>
+    <label><input type="checkbox" id="timed"> 挑戰模式　每題限時 10 秒</label>
+  </div>
+</section>
+<section id="play" hidden>
+  <div class="status"><b id="life"></b><b id="progress"></b><button id="pause" aria-label="暫停">Ⅱ</button></div>
+  <div id="quiz">
+    <strong id="tag"></strong>
+    <div id="question"></div>
+    <div id="track"><i></i></div>
+  </div>
+  <div id="gates">
+    <button id="left"></button><button id="right"></button>
+  </div>
+  <div id="hint"></div>
+</section>
+<section id="shade" hidden><div class="panel" id="modal" role="dialog" aria-modal="true" aria-live="polite"></div></section>
+</main>
+<script>
+// UTF-8。answer 為 "L" 或 "R"，代表正確的門。題目均為試玩草稿。
+window.SOURCES = {
+  A: {name:"中壢地政事務所｜住址隱匿", url:"https://www.zhongli-land.tycg.gov.tw/cp.aspx?n=22235"},
+  B: {name:"中壢地政事務所｜地籍異動即時通", url:"https://www.zhongli-land.tycg.gov.tw/cp.aspx?n=21644"},
+  C: {name:"桃園市政府地政局｜合法土地使用", url:"https://land.tycg.gov.tw/cp.aspx?n=4035"},
+  D: {name:"桃園市政府地政局｜常用連結（非都市土地分區及用地查詢）", url:"https://land.tycg.gov.tw/cp.aspx?n=4027"}
+};
+window.QUESTIONS = [
+  {
+    id:"A01", topic:"住址隱匿", type:"ox",
+    question:"辦好住址隱匿後，第二類謄本就完全看不到我的住址了。",
+    left:"○", right:"×", answer:"R",
+    why:"第二類謄本仍會顯示部分住址。這項服務可以減少完整住址外流的機會。", source:"A"
+  },
+  {
+    id:"A02", topic:"住址隱匿", type:"choice",
+    question:"小花想讓第二類謄本少顯示一些住址資訊，該申請哪一項？",
+    left:"住址隱匿", right:"地籍異動即時通", answer:"L",
+    why:"住址隱匿可遮住第二類謄本上的部分住址。想收到特定登記案件的通知，才選地籍異動即時通。", source:"A"
+  },
+  {
+    id:"A03", topic:"住址隱匿", type:"ox",
+    question:"名下有房子的自然人，可以上網申請住址隱匿。",
+    left:"○", right:"×", answer:"L",
+    why:"符合資格的登記名義人可使用自然人憑證，透過內政部地政司數位櫃臺申請。", source:"A"
+  },
+  {
+    id:"A04", topic:"住址隱匿", type:"choice",
+    question:"名下土地分在桃園市和新竹縣，臨櫃一次申請住址隱匿，申請書怎麼填？",
+    left:"合填一份", right:"按縣市分填", answer:"R",
+    why:"住址隱匿要按縣市分填申請書。受理地所查核後，可轉交其他縣市的地所辦理。", source:"A"
+  },
+  {
+    id:"A05", topic:"住址隱匿", type:"ox",
+    question:"公司也能為登記在公司名下的土地申請住址隱匿。",
+    left:"○", right:"×", answer:"R",
+    why:"公司屬於非自然人，無法申請這項服務。權利人的管理人也不適用。", source:"A"
+  },
+  {
+    id:"B01", topic:"地籍異動即時通", type:"choice",
+    question:"我沒賣房，卻收到買賣登記收件通知，第一步該怎麼做？",
+    left:"先等過戶完成", right:"立即洽地所", answer:"R",
+    why:"請自行查詢不動產所在地地政事務所的官方電話，儘速聯繫並核對案件。", source:"B"
+  },
+  {
+    id:"B02", topic:"地籍異動即時通", type:"ox",
+    question:"賣方已申請地籍異動即時通，買賣登記在收件時就有通知。",
+    left:"○", right:"×", answer:"L",
+    why:"買賣登記在收件、異動完成兩個階段，都會通知已申請服務的賣方。收到收件通知，不代表過戶已完成。", source:"B"
+  },
+  {
+    id:"B03", topic:"地籍異動即時通", type:"choice",
+    question:"地籍異動即時通會透過哪種方式通知？",
+    left:"簡訊或電子郵件", right:"只能寄掛號信", answer:"L",
+    why:"可以用手機簡訊或電子郵件接收通知。聯絡資料有變動時，記得更新。", source:"B"
+  },
+  {
+    id:"B04", topic:"地籍異動即時通", type:"ox",
+    question:"申請地籍異動即時通後，系統會自動擋下所有買賣登記。",
+    left:"○", right:"×", answer:"R",
+    why:"這項服務會發送通知，沒有自動攔阻登記的功能。發現可疑案件，請立即聯繫管轄地所。", source:"B"
+  },
+  {
+    id:"B05", topic:"地籍異動即時通", type:"ox",
+    question:"申請地籍異動即時通和接收通知都免費。",
+    left:"○", right:"×", answer:"L",
+    why:"申請及接收通知均免費。可臨櫃、線上申請，或併土地登記案件辦理。", source:"B"
+  },
+  {
+    id:"C01", topic:"非都市土地使用", type:"ox",
+    question:"只要土地是自己的，就能任意改成倉庫使用。",
+    left:"○", right:"×", answer:"R",
+    why:"自有土地仍受使用管制。動工前，先查分區、用地編定及擬作的用途能否申請。", source:"C"
+  },
+  {
+    id:"C02", topic:"非都市土地使用", type:"choice",
+    question:"想查桃園某筆非都市土地的使用分區和編定，該看哪裡？",
+    left:"不動產資訊桃寶網", right:"附近的售地廣告", answer:"L",
+    why:"在桃園市不動產資訊桃寶網輸入地段、地號即可查詢。實際使用前，仍要確認用途及申請條件。", source:"D"
+  },
+  {
+    id:"C03", topic:"非都市土地使用", type:"ox",
+    question:"非都市土地違規使用，除了罰鍰，還可能被要求恢復原狀。",
+    left:"○", right:"×", answer:"L",
+    why:"主管機關可依個案要求限期停止使用、變更使用，或拆除地上物恢復原狀。", source:"C"
+  },
+  {
+    id:"C04", topic:"非都市土地使用", type:"choice",
+    question:"在農牧用地單純種菜，和興建農業設施，哪個通常可免申請容許使用？",
+    left:"興建農業設施", right:"單純種菜", answer:"R",
+    why:"農牧用地供一般農作使用通常可免申請容許使用。設置農業設施前，應先向農業主管機關確認規定。", source:"C"
+  },
+  {
+    id:"C05", topic:"非都市土地使用", type:"choice",
+    question:"鄰居的農地有休閒農場設施，我也想設置，先做什麼？",
+    left:"先向主管機關確認", right:"照鄰居的做法蓋", answer:"L",
+    why:"每筆土地的條件可能不同。先確認使用限制及容許使用程序，取得應有許可後再施工。", source:"C"
+  }
+];
+
+</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const canvas=$('world'), ctx=canvas.getContext('2d');
+const topics=[...new Set(QUESTIONS.map(q=>q.topic))];
+const shuffle=items=>{
+  const a=[...items];
+  for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]}
+  return a;
+};
+function deckFor(topic){
+  if(topic) return shuffle(QUESTIONS.filter(q=>q.topic===topic)).slice(0,5);
+  const pools=shuffle(topics).map(t=>shuffle(QUESTIONS.filter(q=>q.topic===t)));
+  const cards=[];
+  while(cards.length<5 && pools.some(p=>p.length))for(const p of pools){
+    if(p.length && cards.length<5) cards.push(p.pop());
+  }
+  return shuffle(cards);
+}
+let phase='home', sceneTime=0, lane=0, mode, deck, index, hp, errors, timed;
+let selected, remaining, crossing, pointer, last=performance.now(), held;
+const q=()=>deck[index];
+const label=(card,side)=>side==='L'?card.left:side==='R'?card.right:'未作答';
+const answer=card=>label(card,card.answer);
+const hearts=()=> '♥'.repeat(hp)+'♡'.repeat(3-hp);
+function add(tag,s,where=$('modal')){
+  const node=document.createElement(tag); node.textContent=s; where.append(node);return node;
+}
+function action(text,handler,primary=false,where=$('modal')){
+  const btn=add('button',text,where); btn.classList.toggle('primary',primary);btn.onclick=handler;
+}
+function showModal(){ $('shade').hidden=false; $('modal').replaceChildren(); $('modal').scrollTop=0 }
+function home(){phase='home';lane=0; $('home').hidden=false; $('play').hidden=$('shade').hidden=true}
+function start(topic){
+  deck=deckFor(topic);
+  if(!deck.length) return;
+  mode=topic; timed=$('timed').checked; hp=3; index=0; errors=[];
+  $('home').hidden=true; $('play').hidden=false; ask();
+}
+function ask(){
+  phase='ask';remaining=10;crossing=0;selected=null;lane=0;pointer=null;
+  $('shade').hidden=true;
+  $('life').textContent=hearts();$('progress').textContent='第 '+(index+1)+' / '+deck.length+' 題';
+  $('tag').textContent=q().topic+'　·　'+(q().type==='ox'?'是非題':'二選一');
+  $('question').textContent=q().question;
+  $('quiz').scrollTop=0;
+  $('gates').classList.toggle('ox',q().type==='ox');
+  $('left').textContent=q().left; $('right').textContent=q().right;
+  $('track').hidden=!timed;
+  for(const id of ['left','right'])$(id).classList.remove('chosen');
+  last=performance.now(); updateHud();
+}
+function pick(side){
+  if(phase!=='ask')return;
+  if(!selected) crossing=0.95;
+  selected=side;
+  $('left').classList.toggle('chosen',side==='L');$('right').classList.toggle('chosen',side==='R');
+}
+function resolve(){
+  if(phase!=='ask')return;
+  phase='explain';
+  const card=q(),ok=selected===card.answer;
+  if(!ok){hp--;errors.push({card,selected})}
+  $('life').textContent=hearts();
+  showModal();
+  add('strong',card.topic+'　'+hearts());
+  add('h2',ok?'過關！答對了':selected?'跑錯門了，扣 1 顆心':'時間到，扣 1 顆心');
+  add('p',card.question);
+  add('strong','正解　'+answer(card)+(ok?'':'　｜　你的答案　'+label(card,selected)));
+  add('p',card.why);
+  add('small','資料來源　'+SOURCES[card.source].name);
+  const end=hp===0||index===deck.length-1;
+  action(end?(hp===0?'查看失敗原因':'查看成績'):'繼續跑　→',()=>{
+    if(end) finish();else {index++;ask()}
+  },true);
+}
+function finish(){
+  phase='end';showModal();
+  add('strong',(mode||'綜合挑戰')+'　'+hearts());
+  add('h2',hp===0?'體力用完了！':'順利抵達終點！');
+  add('p','已挑戰 '+(index+1)+' / '+deck.length+' 題，答對 '+(index+1-errors.length)+' 題。'+(errors.length?'點開錯題再看一次。':'全部答對，太厲害了！'));
+  errors.forEach(({card,selected},i)=>{
+    const d=add('details','');d.open=i===0;
+    add('summary',card.question,d);add('p','你的答案　'+label(card,selected)+'　｜　正解　'+answer(card),d);
+    add('p',card.why,d);add('small',SOURCES[card.source].name,d);
+  });
+  action('再玩一次',()=>start(mode),true);action('回首頁',home);
+}
+function pauseGame(){
+  if(phase!=='ask')return;
+  phase='paused';pointer=null;showModal();add('h2','休息一下');add('p','點選答案門或左右滑動，通過前都能改選。');
+  action('繼續遊戲',()=>{last=performance.now();phase='ask';$('shade').hidden=true},true);action('回首頁',home);
+}
+window.pauseGame=pauseGame;
+$('pause').onclick=pauseGame;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame()});
+window.addEventListener('blur',pauseGame);
+action('綜合挑戰',()=>start(''),false,$('topics'));
+topics.forEach(t=>action(t,()=>start(t),false,$('topics')));
+$('left').onclick=()=>pick('L');$('right').onclick=()=>pick('R');
+$('play').onpointerdown=e=>{if(e.isPrimary&&phase==='ask'&&!e.target.closest('#pause,#quiz'))pointer=[e.clientX,e.clientY,e.pointerId]};
+$('play').onpointercancel=()=>{pointer=null};
+$('play').onpointerup=e=>{
+  if(!pointer || e.pointerId!==pointer[2])return;
+  const dx=e.clientX-pointer[0],dy=e.clientY-pointer[1];pointer=null;
+  if(Math.abs(dx)>32&&Math.abs(dx)>Math.abs(dy)){
+    held=performance.now();pick(dx<0?'L':'R');
+  }
+};
+$('play').addEventListener('click',e=>{if(performance.now()-held<100&&e.detail>0)e.stopPropagation()},true);
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft')pick('L');if(e.key==='ArrowRight')pick('R');if(e.key==='Escape')pauseGame();
+});
+function updateHud(){
+  const t=selected?1-crossing/0.95:0;
+  $('gates').style.transform='translateY('+(t*t*21)+'vh) scale('+(selected?0.94+t*0.12:0.90+0.04*Math.min(1,(10-remaining)/3))+')';
+  $('track').firstElementChild.style.transform='scaleX('+Math.max(0,remaining/10)+')';
+  const hint=selected?'還能改選　·　即將過門':(timed?Math.ceil(remaining)+' 秒　':'')+'點選答案門，或左右滑動';
+  if($('hint').textContent!==hint)$('hint').textContent=hint;
+}
+let w,h,scale;
+function resize(){
+  w=canvas.clientWidth;h=canvas.clientHeight;scale=Math.min(devicePixelRatio||1,2);
+  canvas.width=w*scale; canvas.height=h*scale;ctx.setTransform(scale,0,0,scale,0,0);
+}
+resize();window.addEventListener('resize',resize);
+function oval(x,y,rx,ry,color,angle=0){
+  ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,angle,0,Math.PI*2);ctx.fill();
+}
+function box(x,y,b,d,color){ctx.fillStyle=color;ctx.fillRect(x,y,b,d)}
+function poly(color,...points){
+  ctx.fillStyle=color;ctx.beginPath();for(let i=0;i<points.length;i+=2)ctx.lineTo(points[i],points[i+1]);ctx.closePath();ctx.fill();
+}
+// Optional local artwork. Missing files fall back to the original procedural runner.
+const loadArt=()=>({naturalWidth:0});
+const still=loadArt('back');
+const frames=Array.from({length:6},(_,i)=>loadArt('run_0'+(i+1)));
+function runner(x,y,size,time){
+  const f=Math.sin(time*13),bob=Math.abs(f)*4;
+  ctx.save();ctx.translate(x,y);ctx.scale(size,size);
+  oval(0,0,32,6,'#12294465');ctx.translate(0,-bob);
+  const animated=frames.every(pic=>pic.naturalWidth>0);
+  const pic=animated?frames[Math.floor(time*10)%6]:still;
+  if(pic.naturalWidth>0){
+    const ratio=Math.min(116/pic.naturalHeight,130/pic.naturalWidth);
+    const width=pic.naturalWidth*ratio,height=pic.naturalHeight*ratio;
+    ctx.drawImage(pic,-width/2,-height+(animated?bob:0),width,height);
+    ctx.restore();return;
+  }
+  const edge='#63311e',fur='#f8a348',cream='#ffe1a3';
+  for(const d of [-1,1]){
+    oval(13*d,-12+d*f*6,9,12,edge,d*.2);
+    oval(13*d,-10+d*f*6,6,8,cream);
+    oval(22*d,-35-d*f*5,8,14,edge,d*.45);
+    oval(22*d,-35-d*f*5,6,12,fur,d*.45);
+  }
+  oval(0,-35,23,26,edge);oval(0,-36,20,23,'#0c908c');box(-19,-32,38,5,cream);
+  ctx.save();ctx.translate(1,-19);ctx.rotate(f*.11);
+  oval(21,-10,16,27,edge,.78);oval(21,-10,13,24,fur,.78);oval(25,-12,7,16,cream,.78);oval(25,-12,3,12,edge,.78);ctx.restore();
+  for(const d of [-1,1]){oval(d*25,-92,13,16,edge,d*.3);oval(d*25,-93,10,12,fur,d*.3)}
+  oval(0,-71,39,32,edge);oval(0,-71,36,29,fur);
+  for(const d of [-1,1]){oval(d*17,-73,6,24,cream,d*-.23);oval(d*22,-72,4,19,edge,d*-.28)}
+  oval(0,-75,7,25,edge);ctx.restore();
+}
+function draw(){
+  const homeScreen=phase==='home',horizon=h*(homeScreen ? .36 : .45),t=sceneTime;
+  const sky=ctx.createLinearGradient(0,0,0,horizon);
+  sky.addColorStop(0,'#7ed8ff');sky.addColorStop(1,'#fffbd8');box(0,0,w,horizon+1,sky);
+  oval(w*.82,horizon*.64,w*.104,w*.104,'#fff2ac');
+  for(let k=0;k<4;k++)for(let j=0;j<3;j++)oval(((k*.36+t*.009)%1.3-.12)*w+j*22,horizon*(.5+.13*(k%3)),j===1?30:23,j===1?17:10,'#ffffffcc');
+  for(let i=0;i<14;i++){
+    const bh=w*(.065+.025*((i*3)%7));
+    box(w*i/14,horizon-bh,w/14+1,bh,i%2?'#86bfca':'#aed5d7');
+    for(let j=1;j<bh/13;j++)box(w*i/14+6,horizon-bh+j*12,w/14-12,4,'#dcf7ed');
+  }
+  box(0,horizon,w,h-horizon,'#8ed791');
+  const Y=p=>horizon+p*(h-horizon),X=(p,d)=>w*(.5+d*(.09+p*.72));
+  for(const [mult,col] of [[1.18,'#e38853'],[1.09,'#fff8d5'],[1,'#455f7e']]){
+    poly(col,X(0,-mult),Y(0),X(0,mult),Y(0),X(1,mult),h,X(1,-mult),h);
+  }
+  for(const d of [-1,1])for(let i=0;i<10;i++){
+    const u=(i+t*3.8)%10/10, a=u*u,b=(u+.05)**2;
+    poly('#faefc2',X(a,.92*d),Y(a),X(a,.97*d),Y(a),X(b,.97*d),Y(b),X(b,.92*d),Y(b));
+    if(d===1)poly('#e0eefa88',w*(.5-.012*a),Y(a),w*(.5+.012*a),Y(a),w*(.5+.012*b),Y(b),w*(.5-.012*b),Y(b));
+    if(i%2)continue;
+    const x=X(a,1.48*d),y=Y(a),s=w*(.018+a*.16);
+    box(x-s*.14,y-1.8*s,.28*s,1.8*s,'#985c38');oval(x,y-2*s,s,s*1.25,'#288f77');oval(x-s*.23,y-2.35*s,s*.73,s*.88,'#63bf7d');
+  }
+  const size=Math.min(w/330,h/(homeScreen?775:705));
+  runner(w*(.5+lane*.232),homeScreen?Math.min(h*.59,$('home').lastElementChild.offsetTop-12):h*.865,size,t);
+}
+function frame(now){
+  const dt=Math.max(0,(now-last)/1000);last=now;
+  if(phase==='home'||phase==='ask'){
+    sceneTime+=Math.min(.06,dt);
+    if(phase==='ask'){
+      remaining-=dt;
+      if(selected){
+        crossing-=dt;
+        lane+=((selected==='L'?-1:1)-lane)*(1-Math.exp(-dt*12));
+      }
+      if((selected && crossing<=0)||(timed && remaining<=0)) resolve();
+      else updateHud();
+    }
+    draw();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+</script>
+</body>
+</html>
