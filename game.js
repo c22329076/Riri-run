@@ -403,6 +403,6 @@ function init(extension=null){
     b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[i%4]+'"/></svg>');
   });
   $('logo').onload=()=>{$('logo').hidden=false};
-  $('logo').src='art/brand/logo.png';
+
   resize();requestAnimationFrame(frame);
 }
