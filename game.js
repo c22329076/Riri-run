@@ -1,5 +1,5 @@
 'use strict';
-let topics, phase='home', sceneTime=0, lane=0, mode, deck, index, hp, timed;
+let activity, topics, phase='home', sceneTime=0, lane=0, mode, deck, index, hp, timed;
 let selected, pointer, last=performance.now(), z=1, stream=null, flash;
 let passed, beat, resumePhase, cooldown, outcome, round, results, gateWindow;
 const active=()=>phase==='collect'||phase==='ask'||phase==='passing';
@@ -46,11 +46,16 @@ function showModal(burst=''){
 }
 
 function home(){
+  activity?.clear();
   phase='home';lane=0;stream=null;pointer=selected=null;
   canvas.classList.remove('zoom');
   $('home').hidden=$('homeGear').hidden=false;
   $('play').hidden=$('shade').hidden=true;
   mixer.sync();
+}
+function requestStart(topic){
+  if(activity)activity.enter(topic);
+  else start(topic);
 }
 function start(topic){
   deck=deckFor(topic);mode=topic;timed=$('timed').checked;
@@ -179,7 +184,7 @@ function collide(){
   const side=reached?selected:null;
   round.timeout=timed&&remaining()<=1e-9;
   round.ok=!round.timeout&&side===q().answer;
-  outcome={card:q(),selected:side,ok:round.ok,timeout:round.timeout};
+  outcome={card:q(),selected:side,seconds:round.answerSeconds,ok:round.ok,timeout:round.timeout};
   round.attempts.push(outcome);
   if(!round.ok){
     hp--;
@@ -269,7 +274,8 @@ function finish(){
     const row=add('div','',list);add('span',name,row);add('b',(n>0?'+':'')+fmt(n),row);
   }
   add('small','漏接 '+sum('missed')+' 枚。蒐集占 15%，答題速度占 25%。無缺字時答題速度占 40%。每題至少 5 分，未作答的其餘題目不計分。');
-  action('再玩一次',()=>start(mode),true);action('回到主選單',home);
+  activity?.registration();
+  action('再玩一次',()=>requestStart(mode),true);action('回到主選單',home);
   for(const review of [true,false]){
     const cards=results.filter(r=>Boolean(r.wrong||r.timeout)===review);
     if(cards.length)add('strong',review?'錯題複習':'答對題目回顧');
@@ -384,7 +390,8 @@ function frame(now){
   }
   requestAnimationFrame(frame);
 }
-function init(){
+function init(extension=null){
+  activity=extension;
   try{topics=checkBank(window.QUESTIONS,window.SOURCES)}
   catch(error){showModal();add('h2','題庫讀取失敗');add('p',error.message);return}
   const icons=['M3 5h18v4q0 7-9 7T3 9ZM7 5v5q0 6 5 6t5-6V5M12 16v4M7 20h10',
@@ -392,11 +399,10 @@ function init(){
     'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4ZM10 20q2 3 4 0',
     'M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15M15 6v15'];
   ['',...topics].forEach((t,i)=>{
-    const b=action(t||'綜合挑戰',()=>start(t),false,$('topics'));
+    const b=action(t||'綜合挑戰',()=>requestStart(t),false,$('topics'));
     b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[i%4]+'"/></svg>');
   });
   $('logo').onload=()=>{$('logo').hidden=false};
   $('logo').src='art/brand/logo.png';
   resize();requestAnimationFrame(frame);
 }
-init();
