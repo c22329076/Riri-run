@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
+<title>壢壢向前衝｜跨網域連線測試</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf4f5;color:#12364a;font:16px/1.65 system-ui,"Microsoft JhengHei",sans-serif;padding:clamp(14px,5vw,48px) 14px}
+main{max-width:600px;margin:auto;background:white;border:1px solid #d4e4e8;border-radius:22px;overflow:hidden;box-shadow:0 12px 44px #17465b0c}
+header{background:#123b52;color:#fff;padding:24px 7%}header small{color:#89edcf;font-weight:700;letter-spacing:.08em}
+h1{font-size:clamp(22px,5vw,28px);margin:4px 0}section{padding:20px 7% 24px}
+ol{padding-left:24px;margin:0 0 16px}li{margin-bottom:6px}label,b{font-weight:700}
+input,button{border-radius:10px;padding:13px;width:100%;font:inherit;margin-top:7px}input{border:1px solid #7895a3;background:#fbfdff}button{border:none;background:#007365;color:white;font-weight:700;cursor:pointer;margin-top:14px}button:disabled{background:#6d8490;cursor:default}
+output{display:block;background:#eff4f7;padding:16px;margin:20px 0 12px;border-radius:10px;border-left:5px solid #6187a0}output[data-state="pass"]{background:#e2f7ed;color:#095d48;border-color:#008563}output[data-state="fail"]{background:#fff4dc;color:#75400d;border-color:#dc8a21}output b,output span{display:block}output span{font-size:15px;margin-top:4px}footer{font-size:14px;color:#486476}a{color:#006a76}code{font:14px monospace}
+</style>
+<main>
+<header><small>壢壢向前衝！　／　測試環境</small><h1>GitHub Pages 跨網域連線測試</h1></header>
+<section>
+<ol><li>使用原本寫入 88 分的測試部署，貼上結尾為 <code>/exec</code> 的網址。</li>
+<li>按下測試按鈕，確認此頁能讀取 Google 回傳的 JSON。</li></ol>
+<label for="endpoint">Apps Script 網頁應用程式網址</label>
+<input type="url" inputmode="url" id="endpoint" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" autocapitalize="none" spellcheck="false">
+<button id="go" type="button" disabled>測試連線</button>
+<output id="result" aria-live="polite"><b id="headline">等待測試</b><span id="detail">不必再執行 setupTest，也不需要輸入一次性測試碼。</span></output>
+<footer>本頁僅傳送固定測試訊息，不包含 LINE 資料或成績。原測試後端會拒絕缺少測試碼的請求，不寫入工作表。能讀到預期的 INVALID_CODE 即為通過。</footer>
+<noscript>請在瀏覽器中啟用 JavaScript。</noscript>
+</section></main>
+<script>
+'use strict';
+const get=id=>document.getElementById(id);
+const field=get('endpoint'),button=get('go');
+const correctOrigin=location.origin==='https://c22329076.github.io' && location.pathname.startsWith('/Riri-run/');
+function report(state,title,message){
+  get('result').dataset.state=state;
+  get('headline').textContent=title;
+  get('detail').textContent=message;
+}
+function validURL(s){
+  return /^https:\/\/script\.google\.com\/(?:a\/[A-Za-z0-9.-]+\/)?macros\/(?:a\/[A-Za-z0-9.-]+\/)?s\/[a-zA-Z0-9_-]+\/exec$/.test(s);
+}
+if(!correctOrigin){
+  report('fail','請從遊戲網站開啟','將本檔案放在 GitHub Pages 遊戲首頁 index.html 旁，發布後從 https://c22329076.github.io/Riri-run/lili-check.html 開啟。');
+}else button.disabled=false;
+async function test(){
+  if(!correctOrigin||button.disabled)return;
+  const dest=field.value.trim();
+  if(!validURL(dest)){
+    report('fail','請核對網址','請從 Apps Script 的「部署 → 管理部署作業」複製網頁應用程式網址。請勿使用 /dev、試算表網址或重新導向後的網址。');return;
+  }
+  button.disabled=true; field.disabled=true;
+  report('wait','測試中…','正在等候 Apps Script 回覆，最多等待 30 秒。');
+  const control=new AbortController();
+  const timer=setTimeout(()=>control.abort(),30000);
+  try{
+    const res=await fetch(dest,{method:'POST',mode:'cors',redirect:'follow',credentials:'omit',
+      referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+      body:JSON.stringify({action:'lili_readback_check'}),signal:control.signal});
+    if(!res.ok){report('fail','伺服器回應 HTTP '+res.status,'請確認使用原始測試部署的 /exec 網址，並檢查存取權限。');return}
+    const raw=await res.text();
+    let data;
+    try{data=JSON.parse(raw)}catch{
+      report('fail','回應不是 JSON','請確認部署允許未登入 Google 的訪客存取，並使用上次測試成功的 /exec 網址。');return
+    }
+    if(data && data.ok===false && data.status==='INVALID_CODE'){
+      report('pass','通過｜已讀取後端回應','收到預期的 INVALID_CODE。跨網域 POST 及 JSON 讀取成功，沒有提交有效測試碼。');
+    }else{
+      report('fail','已讀到 JSON，內容與預期不同','請核對是否使用先前寫入 88 分的測試版部署，暫勿替換後端。');
+    }
+  }catch(err){
+    report('fail',err.name==='AbortError'?'連線逾時':'瀏覽器無法讀取回應','請核對網路和 /exec 網址，並到 Apps Script 的「執行項目」查看是否收到 doPost。');
+  }finally{clearTimeout(timer);button.disabled=false;field.disabled=false}
+}
+button.addEventListener('click',test);
+field.addEventListener('input',()=>{if(correctOrigin)report('wait','等待測試','請按「測試連線」。')});
+field.addEventListener('keydown',e=>{if(e.key==='Enter')test()});
+</script></html>
