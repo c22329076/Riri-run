@@ -1,7 +1,7 @@
 'use strict';
 // HTMLMediaElement works both under file:// and WebViewAssetLoader, without fetch.
 const mixer=(()=>{
-  const settings={music:.42,effects:.78,muted:!$('sound').checked};
+  const settings={music:.42,effects:.78,muted:false};
   const tracks={run:new Audio('audio/BGM/Tangy.wav'),menu:new Audio('audio/BGM/Get-Ready.mp3')};
   const effects={};
   for(const name of ['coin','pass','crash','click','warning'])effects[name]=new Audio('audio/'+name+'.wav');
@@ -68,13 +68,12 @@ const mixer=(()=>{
   function suspend(){background=true;sync()}
   function foreground(){background=false;sync()}
   function mute(value){
-    settings.muted=value;$('sound').checked=!value;sync();
+    settings.muted=value;sync();
   }
   for(const type of ['pointerdown','pointerup','keydown','click'])
     document.addEventListener(type,e=>{if(e.isTrusted)unlock()},true);
   document.addEventListener('click',e=>{
     if(e.target.closest('button:not(#pause),summary'))play('click');
   },true);
-  $('sound').onchange=()=>{mute(!$('sound').checked);play('click')};
   return {settings,tracks,effects,play,sync,mute,suspend,foreground,stopEffects};
 })();

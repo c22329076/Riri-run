@@ -17,6 +17,13 @@
     SHEET_ERROR:'活動名單設定異常，請通知承辦人。',CLOSED:'目前不在活動期間。',
     INELIGIBLE:'本局未符合活動登錄條件。'
   };
+  Object.assign(messages,{
+    EVENT_CHANGED:'活動已切換，請重新整理。',CONFIG_CHANGED:'設定已更新，請重新整理。',
+    RUN_EXPIRED:'此局已過期，請重新挑戰。',BOARD_CLOSED:'排行榜尚未開放。',
+    NOT_READY:'活動正在維護，請稍後再試。',STATS_OFF:'本次不記錄遊玩統計。',
+    NO_SCORE:'尚未登錄成績。',CLOSED:'目前未開放或已超過活動時間。'
+  });
+  let config,visible=false,viewId=null,viewSent=false,viewBusy=false;
   let session=null, pending=null, onReturn=null;
   function clear(){
     session=pending=onReturn=null;
@@ -24,7 +31,10 @@
     $('homeGear').disabled=false;
   }
   function returned(){
-    if(!document.hidden && onReturn)onReturn();
+    if(document.hidden)return;
+    if(config)visible=true;
+    if(pending?.consent)view();
+    if(onReturn)onReturn();
   }
   window.addEventListener('focus',returned);
   window.addEventListener('pageshow',returned);
@@ -88,125 +98,288 @@
     showModal();
     add('h2',title);add('p',body);
   }
-  function enter(topic){
-    if(pending)return;
-    home();
-    $('home').inert=true;
-    $('homeGear').disabled=true;
-    const ticket=pending={};
-    const cancel=()=>action('回到主選單',home);
-    async function check(){
-      if(ticket!==pending || ticket.busy)return;
-      ticket.busy=true;onReturn=null;
-      panel('LINE 測試活動','正在確認登入與好友狀態…');cancel();
-      try{
-        const owner=identity();
-        if(!owner){
-          panel('登入 LINE','請使用具測試資格的 LINE 帳號，允許存取個人檔案並確認好友關係。');
-          action('登入 LINE',login,true);cancel();return;
-        }
-        const result=await limited(liff.getFriendship());
-        if(ticket!==pending)return;
-        if(typeof result?.friendFlag!=='boolean' || identity()!==owner)throw Error();
-        if(!result.friendFlag){
-          panel('還差一步！','請加入「測試用LineBot」好友或解除封鎖，回來後重新確認。');
-          friendAction($('modal'),check);cancel();return;
-        }
-        clear();
-        session={owner,bankVersion:CONFIG.bankVersion};
-        start(topic);
-      }catch(_){
-        if(ticket!==pending)return;
-        panel('無法確認好友狀態','請檢查網路與 LINE 授權，稍後再試。');
-        action('重新確認',check,true);action('重新登入 LINE',login);cancel();
-      }finally{ticket.busy=false}
+  const id=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+  const fixed=Object.freeze({modeId:'runner',spell:true,timed:true,route:''});
+  const responses={config:['CONFIG'],start:['STARTED'],finish:['FINISHED'],view:['VIEWED'],
+    register:['SAVED','UPDATED','KEPT'],participation:['PREFERENCE'],leaderboard:['BOARD']};
+  function reason(e){return Object.prototype.hasOwnProperty.call(messages,e)?messages[e]:'連線失敗，請稍後重試。'}
+  async function api(action,params={},owner=null){
+    const payload={action,clientVersion:CONFIG.release,bankVersion:CONFIG.bankVersion,...params};
+    if(action!=='config')Object.assign(payload,{eventId:config.eventId,modeId:'runner',ruleVersion:config.ruleVersion});
+    if(owner){
+      if(identity()!==owner)throw 'INVALID_IDENTITY';
+      payload.idToken=liff.getIDToken();payload.accessToken=liff.getAccessToken();
+      if(!payload.idToken||!payload.accessToken)throw 'AUTH_REQUIRED';
     }
-    check();
-  }
-  function snapshot(){
-    return JSON.stringify({
-      action:'register',eventId:CONFIG.eventId,bankVersion:session.bankVersion,
-      route:mode,spell:!!results[0].slots,timed,deck:deck.map(c=>c.id),
-      rounds:results.map(r=>({id:r.card.id,collectSeconds:r.collectSeconds,
-        attempts:r.attempts.map(a=>({side:a.selected,seconds:a.seconds,timeout:a.timeout}))}))
-    });
-  }
-  async function post(run,idToken,accessToken){
-    const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),25000);
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
     try{
       const response=await fetch(CONFIG.appsScriptUrl,{
         method:'POST',mode:'cors',credentials:'omit',redirect:'follow',referrerPolicy:'no-referrer',
-        headers:{'Content-Type':'text/plain;charset=UTF-8'},signal:controller.signal,
-        body:JSON.stringify({...JSON.parse(run),idToken,accessToken})
+        headers:{'Content-Type':'text/plain;charset=UTF-8'},signal:controller.signal,body:JSON.stringify(payload)
       });
-      if(!response.ok)throw Error();
-      const result=await response.json();
-      const {ok,status,score}=result;
-      if(typeof status!=='string'||!Object.prototype.hasOwnProperty.call(messages,status))throw Error();
-      const success=['SAVED','UPDATED','KEPT'].includes(status);
-      if(ok!==success || (success ? !(Number.isFinite(score)&&score>=0&&score<=100) : score!==undefined))throw Error();
-      return {status,score};
+      if(!response.ok)throw 'RETRY';
+      const value=await response.json();
+      if(owner && identity()!==owner)throw 'INVALID_IDENTITY';
+      if(value?.ok===false && typeof value.status==='string' && !Object.values(responses).flat().includes(value.status))throw value.status;
+      if(value?.ok!==true || !responses[action].includes(value.status))throw 'RETRY';
+      return value;
     }finally{clearTimeout(timer)}
   }
-  function registration(){
-    if(!session || phase!=='end' || (hp>0 && results.length!==5))return;
-    const current=session, run=snapshot();
-    const box=add('div','');box.className='breakdown';box.id='registration';
-    add('strong','LINE 測試活動',box);
-    add('small','自願登錄供活動測試。按下後送出 LINE 驗證資料與作答紀錄，名單只保存帳號識別碼、顯示名稱、最高分及首次登錄與更新時間。各路線共用最高分。',box);
-    if(CONFIG.notice)add('small',CONFIG.notice,box);
-    const note=add('strong','',box);
-    note.setAttribute('role','status');
-    const controls=add('footer','',box);
-    const valid=()=>session===current && phase==='end' && box.isConnected;
-    function show(status,score){
-      controls.replaceChildren();onReturn=null;
-      note.textContent=messages[status]+(score===undefined?'':'，最高 '+score+' 分。');
-      if(status==='NOT_FRIEND'){
-        let checking=false;
-        const check=async()=>{
-          if(!valid()||checking)return;
-          checking=true;
-          try{
-            const result=await limited(liff.getFriendship());
-            if(!valid())return;
-            if(typeof result?.friendFlag!=='boolean')throw Error();
-            if(result.friendFlag)offer('好友確認成功，請再次按下登錄。');
-            else note.textContent=messages.NOT_FRIEND;
-          }catch(_){if(valid())note.textContent='無法確認好友狀態，請稍後重新確認。'}
-          finally{checking=false}
-        };
-        friendAction(controls,check);
-      }else if(status==='INVALID_IDENTITY'||status==='AUTH_REQUIRED'){
-        action('重新登入並重玩',()=>{home();login()},true,controls);
-      }else if(status==='BANK_CHANGED')action('重新整理',()=>location.reload(),true,controls);
-      else if(status==='RETRY'||status==='BUSY')offer(messages[status]);
+  function choice(text,parent=$('modal')){
+    const label=add('label','',parent);label.className='choice';
+    const box=add('input','',label);box.type='checkbox';box.checked=false;
+    add('span',text,label);return box;
+  }
+  async function view(){
+    if(!visible || document.hidden || !config.stats || !pending?.consent || viewSent || viewBusy)return;
+    viewBusy=true;
+    // 同一分頁登入往返沿用隨機瀏覽鍵，不存帳號、權杖或同意選項。
+    const key='lili-view-'+config.eventId;
+    try{
+      if(!viewId){
+        try{viewId=sessionStorage.getItem(key)}catch(_){}
+        if(!/^[a-f0-9]{32}$/.test(viewId))viewId=id();
+        try{sessionStorage.setItem(key,viewId)}catch(_){}
+      }
+      await api('view',{viewId,revision:config.revision,consent:true});viewSent=true;
+    }catch(_){}finally{viewBusy=false}
+  }
+  function authError(error){
+    return error==='INVALID_IDENTITY'||error==='AUTH_REQUIRED';
+  }
+  function refreshButton(where){
+    action('重新整理',()=>location.reload(),true,where);
+  }
+  function enter(){
+    if(pending)return;
+    home();phase='settings';$('home').inert=true;$('homeGear').disabled=true;
+    const ticket=pending={requestId:id(),busy:false,consent:false};
+    const cancel=()=>{modalBack=home;action('回到主選單',home)};
+    panel(config.title,config.announcement||'地政二選一');
+    if(!config.active){add('strong',messages.CLOSED);refreshButton();cancel();return}
+    instructions();
+    add('small','開始與送出時會用 LINE 權杖驗證帳號和好友。開局暫存局次、題序、活動內代碼及時間，用於驗證成績。');
+    if(config.notice)add('small',config.notice).className='note';
+    add('small',config.registration?'成績由你在結算時自行登錄。未登錄不列入名單。':'本活動目前不開放登錄，仍可遊玩。');
+    let consent;
+    if(config.stats){
+      add('small','選用統計供評估宣導效果，記錄隨機瀏覽鍵、活動內代碼、開局與結算時間、結果、分數、登錄狀態及逐題正誤、重試與逾時。不同意也能遊玩與依規則登錄。');
+      consent=choice('我同意提供這一局的遊玩統計（選填）');
+      consent.id='analytics';
     }
-    function offer(message){
-      note.textContent=message;controls.replaceChildren();onReturn=null;
-      const button=action('登錄成績',async()=>{
-        if(button.disabled || !valid())return;
-        button.disabled=true;note.textContent='正在登錄…';
-        let idToken,accessToken;
-        try{
-          idToken=liff.getIDToken();accessToken=liff.getAccessToken();
-        }catch(_){}
+    action('出發！',()=>{
+      if(pending!==ticket||ticket.busy)return;
+      ticket.consent=!!consent?.checked;
+      check();
+    },true);
+    cancel();
+    async function check(){
+      if(ticket!==pending || ticket.busy)return;
+      ticket.busy=true;onReturn=null;
+      panel('準備出發','正在確認 LINE 好友與題組…');
+      view();
+      const friend=()=>{
+        panel('還差一步！','請加入「測試用LineBot」好友或解除封鎖，回來後重新確認。');
+        friendAction($('modal'),check);cancel();
+      };
+      let stage='friend';
+      try{
         const owner=identity();
-        if(!owner||!idToken||!accessToken)return show('AUTH_REQUIRED');
-        if(owner!==current.owner)return show('INVALID_IDENTITY');
+        if(!owner){
+          panel('登入 LINE','請使用具測試資格的 LINE 帳號並允許存取個人檔案。');
+          action('登入 LINE',login,true);cancel();return;
+        }
+        if(ticket.owner && ticket.owner!==owner)throw 'INVALID_IDENTITY';
+        ticket.owner=owner;
+        const result=await limited(liff.getFriendship());
+        if(ticket!==pending)return;
+        if(typeof result?.friendFlag!=='boolean' || identity()!==owner)throw 'RETRY';
+        if(!result.friendFlag){friend();return}
+        stage='start';
+        const run=await api('start',{...fixed,requestId:ticket.requestId,revision:config.revision,consent:ticket.consent},owner);
+        if(ticket!==pending)return;
+        if(!Array.isArray(run.deck)||run.deck.length!==5||new Set(run.deck).size!==5||
+          !run.runId || run.consent!==ticket.consent)throw 'INVALID_RUN';
+        const cards=run.deck.map(qid=>QUESTIONS.find(q=>q.id===qid));
+        if(!cards.every(Boolean))throw 'BANK_CHANGED';
+        clear();session={owner,run,cards};start(cards);
+        if(document.hidden)backgroundGame();
+      }catch(error){
+        if(ticket!==pending)return;
+        if(error==='NOT_FRIEND'){friend();return}
+        panel(stage==='friend'?'無法確認好友狀態':'無法開始挑戰',reason(error));
+        if(['CONFIG_CHANGED','EVENT_CHANGED','CLOSED','BANK_CHANGED'].includes(error))refreshButton();
+        else if(authError(error))action('重新登入 LINE',login,true);
+        else action('重新確認',check,true);
+        cancel();
+      }finally{ticket.busy=false}
+    }
+  }
+  function issued(cards){return !!session && session.cards===cards}
+  function registration(){
+    if(!session || phase!=='end'||(hp>0 && results.length!==5))return;
+    const current=session,{owner,run}=session;
+    const report={...fixed,runId:run.runId,deck:deck.map(c=>c.id),
+      rounds:results.map(r=>({id:r.card.id,collectSeconds:r.collectSeconds,
+        attempts:r.attempts.map(a=>({side:a.selected,seconds:a.seconds,timeout:a.timeout}))}))};
+    const box=add('div','');box.className='breakdown';box.id='registration';
+    add('strong',config.title,box);
+    const statsNote=add('small','',box);
+    const valid=()=>session===current && phase==='end';
+    let eligible=config.registration && (!config.pass||hp>0) && Number(fmt(scoreSummary(results,5).total))>=config.min;
+    const limit=add('small','',box);
+    function restrictions(){
+      limit.textContent=eligible?'可自願登錄，最低 '+config.min+' 分'+(config.pass?'，須通關。':'。'):
+        '本局未達門檻或登錄已關閉。最低 '+config.min+' 分'+(config.pass?'，須通關。':'。');
+    }
+    restrictions();
+    if(eligible){
+      add('small','按下登錄會傳送 LINE 驗證資料及本局作答，供核對最高分。私人名單保存帳號識別碼、顯示名稱、最高分與時間。每局另記活動內鍵、局次、時間、分數及登錄結果，供查核及防止重複。',box);
+      if(config.board)add('small','首次登錄可選擇公開。已登錄者沿用參榜設定，請到排行榜另行加入或退出。代號是化名，仍可能被辨識。',box);
+    }
+    const listed=eligible && config.board?choice('同意以活動代號公開分數與名次',box):null;
+    const note=add('strong','',box);note.setAttribute('role','status');
+    const controls=add('footer','',box);
+    let saved=false,selectedListing;
+    function offer(){
+      controls.replaceChildren();onReturn=null;
+      if(!eligible)return;
+      const button=action('登錄成績',async()=>{
+        if(!valid()||button.disabled)return;
+        button.disabled=true;note.textContent='正在登錄…';
+        if(selectedListing===undefined)selectedListing=!!listed?.checked;
+        if(listed)listed.disabled=true;
         try{
-          const {status,score}=await post(run,idToken,accessToken);
-          if(valid()){
-            if(identity()!==current.owner)show('INVALID_IDENTITY');
-            else show(status,score);
+          const r=await api('register',{...report,listed:selectedListing},owner);
+          if(!valid())return;
+          if(!Number.isFinite(r.score)||r.score<0||r.score>100||typeof r.listed!=='boolean')throw 'RETRY';
+          saved=true;controls.replaceChildren();statsNote.textContent='';
+          note.textContent=messages[r.status]+'，私人最高 '+r.score+' 分。'+(r.listed?'已參加公開排行。':'未參加公開排行。');
+          if(config.board)action('查看我的排名',()=>board(null),true,controls);
+        }catch(error){
+          if(!valid())return;
+          controls.replaceChildren();
+          note.textContent=reason(error);
+          if(error==='NOT_FRIEND'){
+            const recheck=async()=>{
+              try{
+                const result=await limited(liff.getFriendship());
+                if(valid() && result?.friendFlag===true){note.textContent='好友確認成功，請再按登錄。';offer()}
+              }catch(_){if(valid())note.textContent='無法確認好友狀態，請稍後重新確認。'}
+            };
+            friendAction(controls,recheck);
+          }else if(authError(error))action('重新登入並重玩',()=>{home();login()},true,controls);
+          else if(['BANK_CHANGED','EVENT_CHANGED','BOARD_CLOSED'].includes(error))refreshButton(controls);
+          else if(!['CLOSED','INVALID_RUN','RUN_EXPIRED','INELIGIBLE'].includes(error)){
+            if(error!=='BUSY')note.textContent=retry;
+            offer();
           }
-        }catch(_){if(valid())show('RETRY')}
+        }
       },true,controls);
     }
-    offer('');
+    offer();
+    // 只有已同意的局自動批次送出。register 可補齊中斷的 finish。
+    if(run.consent){
+      statsNote.textContent='正在確認本局統計…';
+      api('finish',report,owner).then(r=>{
+        if(!valid()||saved)return;
+        statsNote.textContent='本局已記錄遊玩統計。';
+        if(!r.registration){eligible=false;restrictions();controls.replaceChildren()}
+      }).catch(()=>{if(valid()&&!saved)statsNote.textContent='尚未確認統計結果，仍可查看本機分數。'});
+    }else{
+      api('config').then(r=>{
+        if(!valid()||saved)return;
+        const c=r.config;
+        if(c.eventId!==config.eventId || !c.registration || (c.pass && !hp) ||
+          Number(fmt(scoreSummary(results,5).total))<c.min){
+          eligible=false;controls.replaceChildren();
+          limit.textContent=c.eventId!==config.eventId?messages.EVENT_CHANGED:
+            !c.registration?'目前已關閉登錄或超過活動時間。':'本局未達目前的登錄條件。';
+        }
+      }).catch(()=>{});
+    }
   }
-
+  function board(back){
+    const dialog=$('modal'),previous=back?null:Array.from(dialog.childNodes),scroll=dialog.scrollTop;
+    const focused=document.activeElement;
+    let generation=0;
+    function leave(){
+      generation++;onReturn=null;
+      if(back)back();
+      else{
+        dialog.replaceChildren(...previous);modalBack=null;
+        dialog.scrollTop=scroll;focused?.focus({preventScroll:true});
+      }
+    }
+    function begin(){
+      showModal();modalBack=leave;
+      add('h2','排行榜');add('strong',config.title);
+    }
+    function close(){action(back?'返回設定':'返回成績',leave)}
+    async function load(page){
+      onReturn=null;const token=++generation;
+      begin();add('p','正在讀取排名…');close();
+      const owner=identity();
+      try{
+        let r,personalError;
+        try{r=await api('leaderboard',{page,mine:!!owner},owner)}
+        catch(error){
+          if(!owner||(!authError(error)&&error!=='NOT_FRIEND'))throw error;
+          personalError=error;
+          r=await api('leaderboard',{page,mine:false});
+        }
+        if(token!==generation)return;
+        if(!Array.isArray(r.rows))throw 'RETRY';
+        begin();
+        add('small','最高分前 '+r.limit+' 名，並列同名次並保留榜尾同分。代號為化名，仍可能被辨識。');
+        add('small','更新時間　'+new Date(r.updated).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}));
+        if(!r.rows.length)add('p','目前沒有公開排名。');
+        for(const entry of r.rows){
+          const row=add('div','');row.className='rank';
+          add('b',entry.rank,row);add('span',entry.alias,row);add('b',entry.score+' 分',row);
+        }
+        if(page>0)action('上一頁',()=>load(page-1));
+        if(r.more)action('下一頁',()=>load(page+1));
+        const self=add('div','');self.className='self';
+        if(!owner || personalError){
+          add('small',personalError?reason(personalError):'登入 LINE 並確認好友後可查詢自己的成績。',self);
+          if(personalError==='NOT_FRIEND')friendAction(dialog,()=>load(page));
+          else action('登入 LINE',login);
+        }else{
+          const m=r.mine;
+          add('strong','我的排名　'+(!m?'尚未登錄':m.rank===null?'未參加公開排行':'第 '+m.rank+' 名'),self);
+          add('span','我的最高分　'+(m?m.score:'—'),self);
+          add('small','參榜人數　'+r.participants,self);
+          if(m){
+            if(m.rank!==null)add('small','我的代號　'+m.alias,self);
+            const change=action(m.rank===null?'加入公開排行':'退出公開排行',async()=>{
+              change.disabled=true;
+              try{
+                await api('participation',{listed:m.rank===null},owner);
+                if(token===generation)load(0);
+              }catch(e){if(token===generation){change.disabled=false;add('small',reason(e),self)}}
+            });
+          }
+        }
+        close();
+      }catch(e){
+        if(token!==generation)return;
+        begin();add('p',e==='BOARD_CLOSED'?messages.BOARD_CLOSED:'讀取失敗。'+reason(e));
+        if(authError(e))action('重新登入 LINE',login);
+        else if(e==='NOT_FRIEND')friendAction(dialog,()=>load(0));
+        else if(e!=='BOARD_CLOSED')action('重試',()=>load(page));
+        else if(owner){
+          const out=action('退出公開排行',async()=>{
+            out.disabled=true;
+            try{await api('participation',{listed:false},owner);out.textContent='已退出公開排行'}
+            catch(err){out.textContent=reason(err)}
+          });
+        }
+        close();
+      }
+    }
+    load(0);
+  }
   async function boot(){
     $('homeGear').disabled=true;
     $('home').inert=true;
@@ -226,7 +399,13 @@
       catch(error){panel('題庫檢查失敗',error.message);return}
       if(bank.version!==CONFIG.bankVersion){panel('需要更新',changed);return}
       window.QUESTIONS=bank.questions;window.SOURCES=bank.sources;
-      if(init({enter,registration,clear}))clear();
+      try{
+        config=(await api('config')).config;
+        if(!config?.eventId||config.bankVersion!==bank.version||config.modeId!=='runner')throw 'BANK_CHANGED';
+      }catch(e){panel('無法取得活動設定',reason(e));return}
+      if(init({enter,registration,clear,issued,board})){
+        clear();visible=!document.hidden;
+      }
     }catch(_){panel('題庫讀取失敗','請確認網路、UTF-8 與 JSON 格式後重新整理。')}
     finally{
       clearTimeout(timer);

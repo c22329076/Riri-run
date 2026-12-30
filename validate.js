@@ -34,7 +34,6 @@ function checkBank(cards, sources) {
       previous = at;
     }
   });
-  if (counts.size < 3) throw Error('綜合挑戰需至少三個主題');
-  for (const [name,n] of counts) if (n<5) throw Error(name+' 只有 '+n+' 題，至少需 5 題');
+  if(cards.length<5)throw Error('至少需要 5 個不重複的有效題號');
   return [...counts.keys()];
 }

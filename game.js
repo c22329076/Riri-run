@@ -1,5 +1,7 @@
 'use strict';
-let activity, topics, phase='home', sceneTime=0, lane=0, mode, deck, index, hp, timed;
+let activity, topics, phase='home', sceneTime=0, lane=0, mode, deck, index, hp;
+const timed=true;
+let modalBack=null;
 let selected, pointer, last=performance.now(), z=1, stream=null, flash;
 let passed, beat, resumePhase, cooldown, outcome, round, results, gateWindow;
 const active=()=>phase==='collect'||phase==='ask'||phase==='passing';
@@ -11,14 +13,8 @@ const shuffle=items=>{
   for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]}
   return a;
 };
-function deckFor(topic){
-  if(topic) return shuffle(QUESTIONS.filter(q=>q.topic===topic)).slice(0,5);
-  const pools=shuffle(topics).map(t=>shuffle(QUESTIONS.filter(q=>q.topic===t)));
-  const cards=[];
-  while(cards.length<5 && pools.some(p=>p.length))for(const p of pools){
-    if(p.length && cards.length<5) cards.push(p.pop());
-  }
-  return shuffle(cards);
+function deckFor(){
+  return shuffle(QUESTIONS).slice(0,5);
 }
 
 const q=()=>deck[index];
@@ -36,6 +32,7 @@ function action(text,handler,primary=false,where=$('modal')){
   return btn;
 }
 function showModal(burst=''){
+  modalBack=null;
   $('shade').hidden=false;
   $('shade').classList.toggle('impact',!!burst);
   $('shade').style.setProperty('--burst',burst);
@@ -46,6 +43,8 @@ function showModal(burst=''){
 }
 
 function home(){
+  modalBack=null;
+  $('home').inert=false;$('homeGear').disabled=false;
   activity?.clear();
   phase='home';lane=0;stream=null;pointer=selected=null;
   canvas.classList.remove('zoom');
@@ -53,12 +52,22 @@ function home(){
   $('play').hidden=$('shade').hidden=true;
   mixer.sync();
 }
-function requestStart(topic){
-  if(activity)activity.enter(topic);
-  else start(topic);
+function instructions(){
+  add('p','點左右半邊或滑動換道，沿著金幣逐字揭題。');
+  add('p','題目補齊後，10 秒內跑過正確的門。答錯扣一心，重試沿用剩餘時間。');
 }
-function start(topic){
-  deck=deckFor(topic);mode=topic;timed=$('timed').checked;
+function requestStart(){
+  if(phase!=='home' && phase!=='end')return;
+  if(activity){activity.enter();return}
+  home();phase='settings';$('home').inert=true;$('homeGear').disabled=true;
+  showModal();add('h2','準備出發！');instructions();
+  action('出發！',()=>{if(phase==='settings')start()},true);
+  action('回到主選單',home);modalBack=home;
+}
+function start(cards){
+  if(activity && !activity.issued(cards))return;
+  deck=cards||deckFor();mode='';modalBack=null;
+  $('home').inert=false;$('homeGear').disabled=false;
   hp=3;index=0;results=[];
   $('home').hidden=$('homeGear').hidden=true;$('play').hidden=false;
   ask();
@@ -91,7 +100,7 @@ function streamCoin(i=stream.head){
 }
 function ask(){
   const chars=[...q().question];
-  const slots=$('spell').checked?chars.length:0;
+  const slots=chars.length;
   round={card:q(),chars,slots,found:0,missed:0,collectSeconds:0,answerSeconds:0,
     wrong:0,retries:0,timeout:false,ok:false,attempts:[]};
   z=1;pointer=selected=null;lane=flash=0;outcome=null;
@@ -273,9 +282,9 @@ function finish(){
   for(const [name,n] of rows){
     const row=add('div','',list);add('span',name,row);add('b',(n>0?'+':'')+fmt(n),row);
   }
-  add('small','漏接 '+sum('missed')+' 枚。蒐集占 15%，答題速度占 25%。無缺字時答題速度占 40%。每題至少 5 分，未作答的其餘題目不計分。');
+  add('small','漏接 '+sum('missed')+' 枚。蒐集占 15%，答題速度占 25%。每題至少 5 分，未作答的其餘題目不計分。');
   activity?.registration();
-  action('再玩一次',()=>requestStart(mode),true);action('回到主選單',home);
+  action('再玩一次',requestStart,true);action('回到主選單',home);
   for(const review of [true,false]){
     const cards=results.filter(r=>Boolean(r.wrong||r.timeout)===review);
     if(cards.length)add('strong',review?'錯題複習':'答對題目回顧');
@@ -294,16 +303,25 @@ function pauseGame(){
   if(!active())return;
   resumePhase=phase;phase='paused';pointer=null;
   $('play').classList.add('frozen');
-  mixer.stopEffects();mixer.sync();showModal();
-  add('h2','暫停與設定');
+  mixer.stopEffects();mixer.sync();pauseMenu();
+}
+function resumeGame(){
+  if(phase!=='paused'||document.hidden)return;
+  modalBack=null;last=performance.now();phase=resumePhase;
+  $('shade').hidden=true;$('play').inert=false;
+  $('play').classList.remove('frozen');mixer.sync();
+}
+function pauseMenu(){
+  showModal();add('h2','遊戲暫停');
   add('p',stream?'跟著金幣串換道，每枚揭一字。漏接不扣心。':'過門前可換道。答錯扣一心，再挑戰同一題。');
-  volumeControls();
-  action('繼續遊戲',()=>{
-    last=performance.now();phase=resumePhase;
-    $('shade').hidden=true;$('play').inert=false;
-    $('play').classList.remove('frozen');mixer.sync();
-  },true);
+  action('繼續遊戲',resumeGame,true);
+  action('音量設定',()=>volumePage(pauseMenu));
   action('回到主選單',home);
+  modalBack=resumeGame;
+}
+function volumePage(back){
+  showModal();add('h2','音量設定');volumeControls();
+  action(back===pauseMenu?'返回暫停':'返回設定',back,true);modalBack=back;
 }
 function volumeControls(){
   for(const [key,title] of [['music','背景音樂'],['effects','遊戲音效']]){
@@ -323,24 +341,53 @@ function volumeControls(){
   checkbox.onchange=()=>{mixer.mute(checkbox.checked);mixer.play('click')};
 }
 function closeSettings(){
-  phase='home';last=performance.now();
-  $('shade').hidden=true;$('home').inert=false;
-  $('homeGear').disabled=false;$('homeGear').focus();
+  home();last=performance.now();$('homeGear').focus();
 }
-$('homeGear').onclick=()=>{
-  if(phase!=='home')return;
+function settings(){
+  if(activity && phase==='home' && !history.state?.liliPanel){
+    try{history.pushState({liliPanel:true},'')}catch(_){}
+  }
   phase='settings';$('home').inert=true;$('homeGear').disabled=true;
-  showModal();add('h2','音量設定');volumeControls();
-  action('關閉',closeSettings,true);
-};
+  showModal();add('h2','設定');
+  const board=action('排行榜',()=>activity?.board(settings),true);
+  if(!activity){board.disabled=true;board.textContent='排行榜（離線版無法使用）'}
+  action('音量設定',()=>volumePage(settings));
+  action('遊戲模式',()=>{
+    showModal();add('h2','遊戲模式');
+    add('strong','地政二選一　使用中');
+    for(const name of ['跳躍闖關','星星或道具蒐集','迷宮探索','情境問答','配對','解謎']){
+      action(name+'　規劃中',null).disabled=true;
+    }
+    action('返回設定',settings,true);modalBack=settings;
+  });
+  const contact=action('聯絡我們',()=>window.open('https://www.zhongli-land.tycg.gov.tw/','_blank','noopener,noreferrer'));
+  if(typeof location!=='undefined' && location.hostname==='appassets.androidplatform.net'){
+    contact.onclick=()=>{
+      showModal();add('h2','聯絡我們');add('p','請使用手機瀏覽器開啟中壢地政事務所網站。');
+      add('small','https://www.zhongli-land.tycg.gov.tw/');action('返回設定',settings,true);modalBack=settings;
+    };
+  }
+  action('關閉',closeSettings).classList.add('separate');modalBack=closeSettings;
+}
+$('homeGear').onclick=()=>{if(phase==='home' && !$('homeGear').disabled)settings()};
 window.pauseGame=pauseGame;
 window.gameBack=()=>{
+  if(!$('shade').hidden && modalBack){modalBack();return true}
   if(phase==='home')return false;
-  if(phase==='settings')closeSettings();
-  else if(phase==='end')home();
+  if(phase==='end')home();
   else pauseGame();
   return true;
 };
+window.addEventListener('popstate',()=>{
+  if(!activity)return;
+  if(phase==='settings' && modalBack){
+    window.gameBack();
+    if(phase==='settings' && modalBack){
+      try{history.pushState({liliPanel:true},'')}catch(_){}
+    }
+  }else if(active())pauseGame();
+  else if(phase==='end'||phase==='paused')window.gameBack();
+});
 $('pause').onclick=()=>{pauseGame();mixer.play('click')};
 function backgroundGame(){mixer.suspend();pauseGame()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)backgroundGame();else mixer.foreground()});
@@ -364,9 +411,9 @@ $('play').onpointerup=e=>{
   else if(Math.abs(dy)<18)pick(e.clientX-canvas.getBoundingClientRect().left<w/2?'L':'R');
 };
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&phase==='settings'){closeSettings();return}
+  if(e.key==='Escape'){window.gameBack();return}
   if(e.target.type==='range')return;
-  if(e.key==='ArrowLeft')pick('L');if(e.key==='ArrowRight')pick('R');if(e.key==='Escape')pauseGame();
+  if(e.key==='ArrowLeft')pick('L');if(e.key==='ArrowRight')pick('R');
 });
 
 function frame(now){
@@ -402,14 +449,7 @@ function init(extension=null){
   initialized=true;
   activity=extension;
   $('topics').replaceChildren();
-  const icons=['M3 5h18v4q0 7-9 7T3 9ZM7 5v5q0 6 5 6t5-6V5M12 16v4M7 20h10',
-    'M3 11l9-8 9 8M5 10v11h14V10M10 21v-7h4v7',
-    'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4ZM10 20q2 3 4 0',
-    'M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3ZM9 3v15M15 6v15'];
-  ['',...topics].forEach((t,i)=>{
-    const b=action(t||'綜合挑戰',()=>requestStart(t),false,$('topics'));
-    b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[i%4]+'"/></svg>');
-  });
+  action('開始挑戰',requestStart,true,$('topics'));
   $('logo').onload=()=>{$('logo').hidden=false};
 
   resize();requestAnimationFrame(frame);
