@@ -390,10 +390,18 @@ function frame(now){
   }
   requestAnimationFrame(frame);
 }
+let initialized=false;
 function init(extension=null){
-  activity=extension;
+  // 只有離線資料檔提供 BANK_VERSION。活動版須等活動模組完成驗證才能建立首頁。
+  if(initialized)return false;
+  if(document.documentElement?.hasAttribute('data-activity') || !window.BANK_VERSION){
+    if(!extension || typeof extension.enter!=='function')return false;
+  }
   try{topics=checkBank(window.QUESTIONS,window.SOURCES)}
   catch(error){showModal();add('h2','題庫讀取失敗');add('p',error.message);return}
+  initialized=true;
+  activity=extension;
+  $('topics').replaceChildren();
   const icons=['M3 5h18v4q0 7-9 7T3 9ZM7 5v5q0 6 5 6t5-6V5M12 16v4M7 20h10',
     'M3 11l9-8 9 8M5 10v11h14V10M10 21v-7h4v7',
     'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4ZM10 20q2 3 4 0',
@@ -405,4 +413,5 @@ function init(extension=null){
   $('logo').onload=()=>{$('logo').hidden=false};
 
   resize();requestAnimationFrame(frame);
+  return true;
 }

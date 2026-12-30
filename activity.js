@@ -1,6 +1,10 @@
 'use strict';
 // 只在 Pages 載入。每次開局綁定本頁記憶體中的帳號，重新登入後須重新挑戰。
 (()=>{
+  // 同頁再次執行這份腳本時，沿用第一次的啟動流程與監聽器。
+  const bootKey=Symbol.for('lili.activity.boot');
+  if(window[bootKey] || document.documentElement.dataset.failed)return;
+  window[bootKey]=true;
   const retry='尚未確認登錄結果，請重試';
   const changed='題庫版本已更新，請重新整理後再挑戰。';
   const messages={
@@ -44,7 +48,6 @@
       return true;
     }catch(_){return false}
   }
-  const ready=loadLine();
   function identity(){
     try{
       if(!liff.isLoggedIn())return null;
@@ -97,12 +100,6 @@
       ticket.busy=true;onReturn=null;
       panel('LINE 測試活動','正在確認登入與好友狀態…');cancel();
       try{
-        if(!await ready){
-          if(ticket!==pending)return;
-          panel('無法啟動 LINE','請檢查連線及 LINE 授權，確認測試資格後再開啟。');
-          action('重新開啟',()=>location.assign(new URL('./',location.href).href),true);cancel();return;
-        }
-        if(ticket!==pending)return;
         const owner=identity();
         if(!owner){
           panel('登入 LINE','請使用具測試資格的 LINE 帳號，允許存取個人檔案並確認好友關係。');
@@ -212,10 +209,16 @@
 
   async function boot(){
     $('homeGear').disabled=true;
+    $('home').inert=true;
+    if(!await loadLine()){
+      panel('無法啟動 LINE','請檢查網路、LINE 授權與測試資格後重試。');
+      action('重試',()=>location.reload(),true);
+      return;
+    }
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),15000);
     try{
-      const response=await fetch('data/questions.json?v='+CONFIG.bankVersion,
+      const response=await fetch('data/questions.json?v='+CONFIG.release+'-'+CONFIG.bankVersion,
         {cache:'no-store',credentials:'omit',signal:controller.signal});
       if(!response.ok)throw Error();
       const bank=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await response.arrayBuffer()));
@@ -223,8 +226,7 @@
       catch(error){panel('題庫檢查失敗',error.message);return}
       if(bank.version!==CONFIG.bankVersion){panel('需要更新',changed);return}
       window.QUESTIONS=bank.questions;window.SOURCES=bank.sources;
-      $('homeGear').disabled=false;
-      init({enter,registration,clear});
+      if(init({enter,registration,clear}))clear();
     }catch(_){panel('題庫讀取失敗','請確認網路、UTF-8 與 JSON 格式後重新整理。')}
     finally{
       clearTimeout(timer);
