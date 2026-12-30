@@ -101,3 +101,11 @@ mark.reveal{animation:reveal .32s ease-out}
 .breakdown div{display:flex;justify-content:space-between;gap:8px;font-size:max(14px,4cqw);padding:3px 0}
 .breakdown b{font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(prefers-reduced-motion:reduce){mark.reveal{animation:none!important}}
+
+#feedback .ratings{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+#feedback .ratings button{margin:2px 0 8px;padding:5px 0;background:#edf6fa;color:var(--ink)}
+#feedback .ratings button[aria-pressed=true]{background:var(--sun);box-shadow:0 3px 0 var(--ink),inset 0 0 0 2px var(--ink)}
+#feedback .ends{display:flex;justify-content:space-between;font-weight:700}
+#feedback label{display:block;font-size:15px;line-height:1.5;margin-top:12px}
+#feedback select,#feedback textarea{display:block;width:100%;min-height:44px;margin:5px 0;padding:8px;font:inherit;font-size:16px;border-radius:10px;border:2px solid var(--ink);background:white;color:var(--ink);resize:vertical}
+#feedback a{display:inline-block;color:var(--teal);font-weight:bold;margin-bottom:12px}

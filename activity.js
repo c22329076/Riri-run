@@ -101,7 +101,7 @@
   const id=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
   const fixed=Object.freeze({modeId:'runner',spell:true,timed:true,route:''});
   const responses={config:['CONFIG'],start:['STARTED'],finish:['FINISHED'],view:['VIEWED'],
-    register:['SAVED','UPDATED','KEPT'],participation:['PREFERENCE'],leaderboard:['BOARD']};
+    feedback:['THANKS'],register:['SAVED','UPDATED','KEPT'],participation:['PREFERENCE'],leaderboard:['BOARD']};
   function reason(e){return Object.prototype.hasOwnProperty.call(messages,e)?messages[e]:'連線失敗，請稍後重試。'}
   async function api(action,params={},owner=null){
     const payload={action,clientVersion:CONFIG.release,bankVersion:CONFIG.bankVersion,...params};
@@ -278,6 +278,7 @@
       },true,controls);
     }
     offer();
+    if(config.feedback)feedbackButton(report,owner,valid);
     // 只有已同意的局自動批次送出。register 可補齊中斷的 finish。
     if(run.consent){
       statsNote.textContent='正在確認本局統計…';
@@ -297,6 +298,100 @@
             !c.registration?'目前已關閉登錄或超過活動時間。':'本局未達目前的登錄條件。';
         }
       }).catch(()=>{});
+    }
+  }
+  function feedbackButton(report,owner,valid){
+    const entry=action('給我們回饋',open);
+    const thanks=add('strong','');
+    thanks.setAttribute('role','status');
+    let pendingReply=null;
+    function open(){
+      if(!valid()||entry.disabled)return;
+      const dialog=$('modal'),previous=Array.from(dialog.childNodes),scroll=dialog.scrollTop;
+      let busy=false,rating=0;
+      function leave(){
+        if(busy || !valid())return;
+        modalBack=null;dialog.replaceChildren(...previous);
+        dialog.scrollTop=scroll;
+        (entry.disabled?thanks:entry).focus({preventScroll:true});
+      }
+      showModal();modalBack=leave;
+      const form=add('div','');form.id='feedback';
+      const put=(tag,text)=>add(tag,text,form);
+      put('h2','給我們回饋');
+      put('small','自願填寫，不影響成績、排名或活動資格。');
+      if(config.prompt)put('small',config.prompt).className='note';
+      put('strong','這次遊戲對你認識地政服務有幫助嗎？（必填）');
+      const row=put('div','');row.className='ratings';row.setAttribute('role','group');
+      row.setAttribute('aria-label','自評幫助程度');
+      const buttons=[1,2,3,4,5].map(n=>{
+        const btn=action(String(n),()=>select(n),false,row);
+        btn.setAttribute('aria-label',n+' 分');return btn;
+      });
+      const endpoints=put('small','');endpoints.className='ends';
+      add('span','完全沒有',endpoints);add('span','非常有幫助',endpoints);
+      put('label','下次想多了解什麼？（選填）').htmlFor='interest';
+      const interest=put('select','');interest.id='interest';
+      for(const item of ['',...new Set(QUESTIONS.map(q=>q.topic)),'其他'])
+        add('option',item||'不指定',interest).value=item;
+      put('label','還有哪些地方可以改進？（選填）').htmlFor='opinion';
+      const comment=put('textarea','');comment.id='opinion';comment.rows=3;comment.autocomplete='off';
+      comment.placeholder='請勿填寫個資或個案內容';
+      const counter=put('small','');
+      put('small','送出時以 LINE 與本局作答驗證資格並防止重送。回饋內容不附姓名，限授權人員用於改善遊戲與宣導，僅彙總分析。個案請洽本所。');
+      const contact=put('a','中壢地政事務所網站 ↗');
+      contact.href='https://www.zhongli-land.tycg.gov.tw/';contact.target='_blank';contact.rel='noopener noreferrer';
+      const status=put('strong','');status.setAttribute('role','status');
+      const send=action('送出回饋',submit,true,form),cancel=action('取消',leave,false,form);
+      const controls=[...buttons,interest,comment,send,cancel];
+      function select(n){
+        rating=n;buttons.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i+1===n)));
+        update();
+      }
+      function update(){
+        const count=[...comment.value].length;
+        counter.textContent=count+' / 200 字，請勿填寫個資或個案。';
+        const unsafe=/^[\s'"]*[=+@-]|[<>\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/.test(comment.value.trim().normalize('NFKC'));
+        status.textContent=count>200?'請縮短至 200 字以內。':unsafe?'請使用單行純文字，避免公式或標籤。':!rating?'請先選擇 1 至 5 分。':'';
+        send.disabled=busy||!!status.textContent;
+      }
+      if(pendingReply){
+        comment.value=pendingReply.comment;interest.value=pendingReply.topic;
+      }
+      function retryOnly(){
+        for(const input of [...buttons,interest,comment])input.disabled=true;
+        send.textContent='重新送出';cancel.textContent='返回成績';
+        status.textContent='尚未確認收件，請重送原回饋。';
+      }
+      comment.oninput=update;select(pendingReply?.rating||0);
+      if(pendingReply)retryOnly();
+      async function submit(){
+        if(busy||!valid()||send.disabled)return;
+        busy=true;controls.forEach(c=>c.disabled=true);
+        status.textContent='正在送出…';
+        pendingReply={requestId:pendingReply?.requestId||id(),rating,topic:interest.value,comment:comment.value};
+        try{
+          await api('feedback',{...report,...pendingReply},owner);
+          done();
+        }catch(e){
+          if(!valid())return;
+          if(e==='ALREADY_SENT'){done();return}
+          busy=false;controls.forEach(c=>c.disabled=false);
+          // 斷線時第一份可能已寫入。只重送同一份，避免顯示與實際收件不一致。
+          if(e==='INVALID_FEEDBACK'){
+            pendingReply=null;status.textContent='請檢查評分與純文字內容。';return;
+          }
+          retryOnly();
+          if(e==='FEEDBACK_OFF'){send.disabled=true;status.textContent='目前未開放回饋。'}
+          else if(typeof e==='string'&&e!=='RETRY'&&e!=='BUSY')status.textContent=reason(e);
+        }
+      }
+      function done(){
+        if(!valid())return;
+        busy=false;pendingReply=null;entry.hidden=entry.disabled=true;
+        thanks.textContent='謝謝你！本局回饋已收到。';thanks.tabIndex=-1;
+        leave();thanks.scrollIntoView({block:'center'});
+      }
     }
   }
   function board(back){
